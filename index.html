@@ -54,6 +54,7 @@ summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;margin
 <main class="wrap"><nav></nav><section><div class="row split"><h1></h1><select id="sort"></select></div><div id="feed"></div><div class="note" id="status" role="status"></div></section><aside></aside></main>
 <dialog><form><div class="row split"><h2></h2><button type="button" id="close">✕</button></div><select id="topic"></select><input id="title" required maxlength="100" pattern=".*\S.*"><textarea required maxlength="1100"></textarea><p class="note"></p><button class="primary"></button></form></dialog>
 <script>
+const server=document.documentElement.dataset.server==='1'
 const $=s=>document.querySelector(s), repo='https://github.com/madhamovv/nexora',api='https://api.github.com/repos/madhamovv/nexora/issues',store=localStorage
 let language=store.nexLang||'UZ',dark=store.nexTheme==='dark',filter='all',saved=new Set(JSON.parse(store.nexSaved||'[]')),live=[],mode='loading'
 const t=(a,b,c)=>[a,b,c][['UZ','EN','RU'].indexOf(language)],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -98,32 +99,40 @@ sort.title=t('Saralash','Sort','Сортировка')
 $('aside').innerHTML='<div><h3>'+t('Tezkor qidiruv','Quick search','Быстрый поиск')+'</h3>'+['ESP32','PID','Git'].map((v,i)=>'<button data-search="'+v+'"><b>0'+(i+1)+'</b> #'+v+icon('arrow')+'</button>').join('')+'</div><div><h3>Nexora</h3><p>'+t('Loyihangizni ko‘rsating, savol bering yoki yechimingizni ulashing. Post va izohlar GitHub Issues’da ochiq ko‘rinadi.','Show your build, ask a question or share a fix. Posts and comments are public on GitHub Issues.','Покажите проект, задайте вопрос или поделитесь решением. Посты и комментарии открыты в GitHub Issues.')+'</p><a class="btn active" href="'+repo+'">GitHub '+icon('arrow')+'</a></div>'
 feed()
 }
+function saveKey(id){return server?'local:'+id:id}
 function feed(){
 let q=$('#query').value.trim().toLowerCase().replace(/^#/,'')
-let list=[...live,...guides()].filter(p=>(filter==='all'||p.topic===filter||filter==='saved'&&saved.has(p.id))&&[p.title,p.topic,p.body,p.author,p.tag,p.full].join(' ').toLowerCase().includes(q))
+let list=[...live,...guides()].filter(p=>(filter==='all'||filter==='following'&&following.includes(p.author)||p.topic===filter||filter==='saved'&&saved.has(saveKey(p.id)))&&[p.title,p.topic,p.body,p.author,p.tag,p.full].join(' ').toLowerCase().includes(q))
 if($('#sort').selectedIndex===1)list.sort((a,b)=>(b.comments||0)-(a.comments||0))
-$('#feed').innerHTML=list.map(p=>`<article><div class="meta row"><span class="tag">${p.topic}</span> · ${esc(p.author)} ${p.tag?' · #'+p.tag:' · '+p.date}</div><h2>${esc(p.title)}</h2><p>${esc(p.body.slice(0,220))}</p>${p.id==='g0'?cover():''}
+$('#feed').innerHTML=list.map(p=>`<article><div class="meta row"><span class="tag">${p.topic}</span> · ${(server&&!p.tag?'@':'')+esc(p.author)} ${p.tag?' · #'+p.tag:' · '+p.date}</div>${server&&p.bio?'<p class="meta">'+esc(p.bio)+'</p>':''}<h2>${esc(p.title)}</h2><p>${esc(p.body.slice(0,220))}</p>${p.id==='g0'?cover():''}
 ${p.full?'<details><summary>'+t('Davomini o‘qish','Read more','Читать дальше')+'</summary><div class="full">'+esc(p.full)+'</div></details>':''}
-<footer>${p.tag?'<button data-discuss="'+p.id+'">'+icon('chat')+t('Muhokama boshlash','Start discussion','Начать обсуждение')+'</button>':'<a class="btn" href="'+repo+'/issues/'+p.id+'">'+icon('chat')+p.comments+' '+t('izoh','comments','коммент.')+icon('arrow')+'</a>'}
-<button class="end ${saved.has(p.id)?'active':''}" data-save="${p.id}" aria-pressed="${saved.has(p.id)}">${icon('save')}${saved.has(p.id)?label().saved:t('Saqlash','Save','Сохранить')}</button></footer></article>`).join('')||'<article>'+t('Post topilmadi','No posts found','Постов нет')+'</article>'
+<footer>${p.tag?'<button data-discuss="'+p.id+'">'+icon('chat')+t('Muhokama boshlash','Start discussion','Начать обсуждение')+'</button>':server?actions(p):'<a class="btn" href="'+repo+'/issues/'+p.id+'">'+icon('chat')+p.comments+' '+t('izoh','comments','коммент.')+icon('arrow')+'</a>'}
+<button class="end ${saved.has(saveKey(p.id))?'active':''}" data-save="${saveKey(p.id)}" aria-pressed="${saved.has(saveKey(p.id))}">${icon('save')}${saved.has(saveKey(p.id))?label().saved:t('Saqlash','Save','Сохранить')}</button></footer>${server&&!p.tag?'<div id="thread'+p.id+'"></div>':''}</article>`).join('')||'<article>'+t('Post topilmadi','No posts found','Постов нет')+'</article>'
 $('#status').innerHTML=(mode==='loading'?t('Yuklanmoqda…','Loading…','Загрузка…'):mode==='error'?t('GitHub’dan postlar yuklanmadi.','Could not load GitHub posts.','Не удалось загрузить посты GitHub.'):'')+' <a href="'+repo+'/issues">GitHub Issues ↗</a>'
+ if(server)socialUI()
 }
 function compose(p){
-$('form h2').textContent=$('#create').textContent
+if(server&&!me)return account()
+$('dialog form h2').textContent=$('#create').textContent
 $('#topic').innerHTML=topics.map(x=>'<option>'+x+'</option>').join('')
 $('#topic').value=p?.topic||(topics.includes(filter)?filter:topics[0])
 $('#title').placeholder=t('Sarlavha','Title','Заголовок')
 $('#title').value=p?.title||''
-$('textarea').placeholder=t('Loyiha yoki savolingizni yozing','Describe your project or question','Опишите проект или вопрос')
-$('textarea').value=''
-$('form p').textContent=t('GitHub hisobingiz orqali tasdiqlaganingizdan so‘ng post hammaga ko‘rinadi. Maxfiy ma’lumot yozmang.','Confirm on GitHub to publish publicly. Keep private information out of your post.','Подтвердите публикацию в GitHub. Не указывайте личные данные.')
-$('form .primary').textContent=t('GitHub’da davom etish ↗','Continue on GitHub ↗','Продолжить в GitHub ↗')
+$('dialog textarea').placeholder=t('Loyiha yoki savolingizni yozing','Describe your project or question','Опишите проект или вопрос')
+$('dialog textarea').value=''
+$('dialog form p').textContent=t('GitHub hisobingiz orqali tasdiqlaganingizdan so‘ng post hammaga ko‘rinadi. Maxfiy ma’lumot yozmang.','Confirm on GitHub to publish publicly. Keep private information out of your post.','Подтвердите публикацию в GitHub. Не указывайте личные данные.')
+$('dialog form .primary').textContent=t('GitHub’da davom etish ↗','Continue on GitHub ↗','Продолжить в GitHub ↗')
+if(server){
+ $('dialog form p').textContent=t('Post hammaga ko‘rinadi.','Posts are public.','Пост будет публичным.')
+ $('dialog form .primary').textContent=t('E’lon qilish','Publish','Опубликовать')
+}
 $('dialog').showModal()
 }
-$('form').onsubmit=e=>{
+$('dialog form').onsubmit=e=>{
 e.preventDefault()
-let body=$('textarea').value.trim()
-if(!body)return $('textarea').focus()
+let body=$('dialog textarea').value.trim()
+if(!body)return $('dialog textarea').focus()
+if(server)return publish().catch(report)
 let url=new URL(repo+'/issues/new')
 url.searchParams.set('title','['+$('#topic').value+'] '+$('#title').value.trim())
 url.searchParams.set('body',body)
@@ -141,8 +150,10 @@ if(d.filter||d.search){filter=d.filter||'all';$('#query').value=d.search||'';ren
 if(d.save){saved.has(d.save)?saved.delete(d.save):saved.add(d.save);store.nexSaved=JSON.stringify([...saved]);feed()}
 if(d.discuss)compose(guides().find(p=>p.id===d.discuss))
 })
+/* SOCIAL */
 render()
-fetch(api+'?state=open&per_page=100',{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{
+if(server)sync().catch(report)
+else fetch(api+'?state=open&per_page=100',{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{
 live=items.filter(x=>!x.pull_request).map(x=>{
 let topic=topics.find(k=>x.title.startsWith('['+k+']'))
 return {id:String(x.number),topic:topic||'General',title:topic?x.title.slice(topic.length+2).trim():x.title,author:'@'+x.user.login,body:x.body||'',full:(x.body||'').slice(220),date:x.created_at.slice(0,10),comments:x.comments}

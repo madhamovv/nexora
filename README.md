@@ -1,17 +1,41 @@
 # Nexora
 
-[Open Nexora](https://madhamovv.github.io/nexora/) · [All discussions](https://github.com/madhamovv/nexora/issues)
+Multilingual tech community in Uzbek, English and Russian.
 
-A multilingual community for sharing builds and solving technical problems. Switch between Uzbek, English and Russian. Search posts, filter by topic, sort by comment count or save a reading list.
+## Run the full community on Linux
 
-## How to post
+Use Python 3.12. From the repository root run
 
-Choose New post, pick a topic and write a question. GitHub opens with the draft. Review it and submit the issue from your GitHub account. Reply in the issue thread. Reload Nexora to see new posts.
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+NEXORA_HTTPS=0 python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
 
-Posts are public. Leave passwords, personal details, tokens and private logs out of drafts. Draft text travels in the GitHub URL and may appear in browser history.
+Open http://127.0.0.1:8000/ and register. Use another browser profile for a second account. The HTTP override is for loopback development only. Never serve the repository directory with a generic file server since it may contain your database.
 
-## Architecture
+FastAPI serves the UI and same-origin API. SQLite stores profiles, salted scrypt password hashes, hashed session tokens, posts, votes, comments and follows. Session cookies are HttpOnly and expire in seven days. Language, theme and bookmarks stay on the device. A shared browser profile shares bookmarks. The feed loads 50 posts per page. Search and sorting apply to loaded posts. Refresh to see new content.
 
-A single HTML document runs on GitHub Pages from the root of main. No build step, server secrets or dependencies. Run `python3 -m http.server 8000` from the repository and open http://localhost:8000/.
+## Deployment
 
-The feed reads the newest 100 open issue and pull request records via the public GitHub API and excludes pull requests. Topic prefixes such as `[Robotics]` select a category. Unprefixed issues appear under General. GitHub rate limits can temporarily hide live posts. The three built-in Lab guides remain available. Language, theme and bookmarks stay in local browser storage. User posts retain their original language.
+Use one persistent Linux instance with Python 3.12. Install requirements.txt and set NEXORA_DB to a writable file on a persistent volume, for example /data/nexora.db. Keep NEXORA_HTTPS=1 behind HTTPS. Start with
+
+```sh
+python -m uvicorn app:app --host 0.0.0.0 --port "${PORT:-8000}"
+```
+
+Back up SQLite with its backup API. Configure proxy request limits, abuse reporting, account recovery and moderation before opening registration at scale. The in-process throttle is for small deployments. Never commit a database, secrets or backups.
+
+## Tests
+
+```sh
+python -m pip install httpx
+python -m unittest test_api
+```
+
+The test uses an isolated temporary database and two accounts.
+
+## Static preview
+
+[GitHub Pages](https://madhamovv.github.io/nexora/) runs independently using [GitHub Issues](https://github.com/madhamovv/nexora/issues). It has no access to the server database. Post drafts in this mode open GitHub for confirmation and can appear in browser history. Avoid private information. Topic prefixes such as [Robotics] select a category. Three built-in Lab guides remain available when the public API is rate limited.
