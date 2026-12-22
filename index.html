@@ -54,6 +54,7 @@ summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;margin
 <main class="wrap"><nav></nav><section><div class="row split"><h1></h1><select id="sort"></select></div><div id="feed"></div><div class="note" id="status" role="status"></div></section><aside></aside></main>
 <dialog><form><div class="row split"><h2></h2><button type="button" id="close">✕</button></div><select id="topic"></select><input id="title" required maxlength="100" pattern=".*\S.*"><textarea required maxlength="1100"></textarea><p class="note"></p><button class="primary"></button></form></dialog>
 <script>
+if(location.hostname==='madhamovv.github.io') location.replace('https://nexora-madhamovv.vercel.app/')
 const server=document.documentElement.dataset.server==='1'
 const $=s=>document.querySelector(s), repo='https://github.com/madhamovv/nexora',api='https://api.github.com/repos/madhamovv/nexora/issues',store=localStorage
 let language=store.nexLang||'UZ',dark=store.nexTheme==='dark',filter='all',saved=new Set(JSON.parse(store.nexSaved||'[]')),live=[],mode='loading'

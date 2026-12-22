@@ -2,7 +2,15 @@
 
 Multilingual tech community in Uzbek, English and Russian.
 
-## Run the full community on Linux
+## Vercel and Supabase
+
+[Open Nexora](https://nexora-madhamovv.vercel.app/)
+
+Deploy the frontend with npm install and npm run build, serving only dist. Apply cloud/schema.sql once in a fresh Supabase project. Set CLOUD_URL to the project URL and CLOUD_KEY to the **publishable** key. Both are bundled for browsers. Never use a service-role or secret key here. Set the Auth site URL to the deployment origin and allow that origin for confirmation emails. Redeploy after changing build variables.
+
+With both values present the cloud client uses Supabase Auth and PostgreSQL with row-level security. Profile names, biographies, posts, comments and votes are public. Follows are visible to their owner. Email and password are handled by Supabase Auth. Without the two settings the build uses the GitHub Issues fallback. GitHub Pages visitors are redirected to Vercel.
+
+## Run the local SQLite edition on Linux
 
 Use Python 3.12. From the repository root run
 
@@ -38,4 +46,4 @@ The test uses an isolated temporary database and two accounts.
 
 ## Static preview
 
-[GitHub Pages](https://madhamovv.github.io/nexora/) runs independently using [GitHub Issues](https://github.com/madhamovv/nexora/issues). It has no access to the server database. Post drafts in this mode open GitHub for confirmation and can appear in browser history. Avoid private information. Topic prefixes such as [Robotics] select a category. Three built-in Lab guides remain available when the public API is rate limited.
+The unconfigured static build runs independently using [GitHub Issues](https://github.com/madhamovv/nexora/issues). It has no access to the server database. Post drafts in this mode open GitHub for confirmation and can appear in browser history. Avoid private information. Topic prefixes such as [Robotics] select a category. Three built-in Lab guides remain available when the public API is rate limited.
