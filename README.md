@@ -4,7 +4,7 @@ Multilingual tech community in Uzbek, English and Russian.
 
 ## Vercel and Supabase
 
-[Open Nexora](https://nexora-madhamovv.vercel.app/)
+[Open Nexora](https://nexora-kappa-liard.vercel.app/)
 
 Deploy the frontend with npm install and npm run build, serving only dist. Apply cloud/schema.sql once in a fresh Supabase project. Set CLOUD_URL to the project URL and CLOUD_KEY to the **publishable** key. Both are bundled for browsers. Never use a service-role or secret key here. Set the Auth site URL to the deployment origin and allow that origin for confirmation emails. Redeploy after changing build variables.
 
