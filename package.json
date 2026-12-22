@@ -1,1 +1,11 @@
-{"private":true,"scripts":{"build":"node cloud/build.mjs"},"dependencies":{"@supabase/supabase-js":"^2.49.0","esbuild":"^0.25.0"}}
+{
+  "private": true,
+  "scripts": {
+    "build": "node cloud/build.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "esbuild": "^0.25.0"
+  },
+  "name": "nexora"
+}

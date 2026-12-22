@@ -1,58 +1,88 @@
-import {createClient} from '@supabase/supabase-js'
-const db=createClient(CLOUD_URL,CLOUD_KEY)
-let uid
-async function read(request){
- const {data,error}=await request
- if(error)throw error
- return data
+import { createClient } from '@supabase/supabase-js'
+const db = createClient(CLOUD_URL, CLOUD_KEY)
+const files = db.storage.from('nexora-media')
+const mediaTypes = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
 }
-async function apiCall(path,method='GET',data){
- if(path==='register'||path==='login'){
-  const {email,password}=data
-  if(path==='register'){
-   const result=await read(db.auth.signUp({email,password,options:{data:{handle:data.name.toLowerCase()},emailRedirectTo:location.origin+'/'}}))
-   if(!result.session)alert(t('Emaildagi havolani tasdiqlang, so‘ng Nexora’ga qaytib kiring.','Confirm your email and return here to sign in.','Подтвердите почту и вернитесь для входа.'))
-   return
+const mediaLinks = new Map()
+const table = (name) => db.from(name)
+async function read(request) {
+  const { data, error } = await request
+  if (error) throw error
+  return data
+}
+async function total(request) {
+  const { count, error } = await request
+  if (error) throw error
+  return count
+}
+function countRows(name) {
+  return table(name).select('*', { count: 'exact', head: true })
+}
+async function signMedia(rows) {
+  const paths = rows.map((p) => p.media).filter((k) => k && !(mediaLinks.get(k)?.until > Date.now()))
+  if (!paths.length) return
+  const result = await read(files.createSignedUrls([...new Set(paths)], 3600))
+  for (const item of result)
+    if (item.signedUrl) mediaLinks.set(item.path, { url: item.signedUrl, until: Date.now() + 3300000 })
+}
+async function upload(file) {
+  if (!mediaTypes[file.type] || file.size > 20971520 || !file.size) throw Error(mediaHint())
+  const path = user.id + '/' + crypto.randomUUID() + '.' + mediaTypes[file.type]
+  await read(files.upload(path, file, { contentType: file.type }))
+  return path
+}
+async function removePost(id) {
+  const p = await read(table('posts').delete().eq('id', id).select('media').single())
+  if (p.media) await read(files.remove([p.media]))
+}
+async function getIdentity() {
+  const session = (await read(db.auth.getSession())).session
+  const id = session?.user.id
+  if (!id) return { user: null, mod: false, subs: [], blocked: [] }
+  const user = await read(table('profiles').select().eq('id', id).maybeSingle())
+  if (!user) return { pending: session.user }
+  const [permission, subscriptions, blocks] = await Promise.all([
+    read(table('my_permissions').select().single()),
+    read(table('follows').select('target').eq('fan', id)),
+    read(table('blocks').select('target').eq('blocker', id)),
+  ])
+  return {
+    user,
+    mod: permission.moderator,
+    subs: subscriptions.map((s) => s.target),
+    blocked: blocks.map((b) => b.target),
   }
-  return read(db.auth.signInWithPassword({email,password}))
- }
- if(path==='logout')return read(db.auth.signOut({scope:'local'}))
- if(path.startsWith('feed')){
-  const {session}=await read(db.auth.getSession())
-  uid=session?.user.id
-  let profile=null,subs=[]
-  if(uid){
-   profile=await read(db.from('profiles').select().eq('id',uid).maybeSingle())
-   if(!profile){
-    let name=session.user.user_metadata.handle
-    while(!profile){
-     if(!/^[a-z0-9_]{3,24}$/.test(name||'')){
-      name=prompt(t('Boshqa nom tanlang (a-z, 0-9, _, 3–24)','Choose another username (a-z, 0-9, _, 3–24)','Выберите другое имя (a-z, 0-9, _, 3–24)'))?.toLowerCase()
-      if(!name){await db.auth.signOut({scope:'local'});return apiCall('feed')}
-      if(!/^[a-z0-9_]{3,24}$/.test(name))continue
-     }
-     try{profile=await read(db.from('profiles').insert({name}).select().single())}
-     catch(err){if(err.code!=='23505')throw err;name='';profile=await read(db.from('profiles').select().eq('id',uid).maybeSingle())}
-    }
-   }
-   subs=await read(db.from('follows').select('target,profiles!follows_target_fkey(name)').eq('fan',uid))
+}
+async function loadFeed(page) {
+  let req = table('timeline').select()
+  if (topics.includes(filter)) req = req.eq('topic', filter)
+  if (filter === 'following')
+    req = req.in('author_id', subs.length ? subs : ['00000000-0000-0000-0000-000000000000'])
+  if (filter === 'saved') {
+    const ids = [...saved].filter((id) => /^\d+$/.test(id))
+    if (!ids.length) return []
+    req = req.in('id', ids.slice(-200))
   }
-  let query=db.from('timeline').select().order('id',{ascending:false}).limit(50)
-  if(path.includes('='))query=query.lt('id',Number(path.split('=')[1]))
-  return {posts:await read(query),me:profile?.name,bio:profile?.bio,following:subs.map(s=>s.profiles.name)}
- }
- if(path==='profile')return read(db.from('profiles').update(data).eq('id',uid))
- if(path==='posts')return read(db.from('posts').insert(data))
- const [kind,id,sub]=path.split('/')
- if(method==='DELETE')return read(db.from(kind).delete().eq('id',id))
- if(kind==='follow'){
-  const target=live.find(p=>p.author===id.split('?')[0]).author_id
-  return read(id.endsWith('=true')?db.from('follows').insert({target}):db.from('follows').delete().eq('target',target).eq('fan',uid))
- }
- if(sub==='comments'){
-  if(method==='POST')return read(db.from('comments').insert({...data,post:Number(id)}))
-  return (await read(db.from('comments').select('*,profiles(name)').eq('post',id).order('id'))).map(c=>({...c,author:c.profiles.name,created:c.created.slice(0,16).replace('T',' ')}))
- }
- const value=Number(sub.split('=')[1])
- return read(value?db.from('votes').upsert({post:Number(id),author_id:uid,value}):db.from('votes').delete().eq('post',id).eq('author_id',uid))
+  const search = $('#query').value.trim().replace(/^#/, '').slice(0, 80)
+  const term = search.replace(/[^\p{L}\p{N}\s-]/gu, ' ').trim()
+  if (term) {
+    const key = topicName('Other').toLowerCase() === term.toLowerCase() ? 'Other' : term
+    req = req.or(['title', 'body', 'author', 'topic'].map((k) => k + '.ilike.*' + key + '*').join(','))
+  }
+  const order = $('#sort').value
+  if (order === 'score' || order === 'comments') req = req.order(order, { ascending: false })
+  const items = await read(req.order('id', { ascending: false }).range(page * 24, page * 24 + 23))
+  await signMedia(items)
+  return items
+}
+async function getPeople(q = '') {
+  let req = table('profiles').select('id,name,bio').order('name')
+  if (user) req = req.neq('id', user.id)
+  if (q) req = req.ilike('name', '%' + q.replace(/[^a-zA-Z0-9_]/g, '') + '%')
+  return read(req.limit(30))
 }
