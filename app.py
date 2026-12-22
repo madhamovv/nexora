@@ -134,7 +134,7 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 class Post(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-    topic: Literal["Robotics","Programming","Electronics","AI","Aerospace","3D Printing"]
+    topic: Literal["Robotics","Programming","Electronics","AI","Aerospace","3D Printing","Other"]
     body: Text
 
 

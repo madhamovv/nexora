@@ -61,7 +61,7 @@ let language=store.nexLang||'UZ',dark=store.nexTheme==='dark',filter='all',saved
 const t=(a,b,c)=>[a,b,c][['UZ','EN','RU'].indexOf(language)],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const icons={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',save:'M6 3h12v18l-6-4-6 4Z',search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',moon:'M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',chat:'M3 4h18v13H9l-6 4Z',plus:'M5 12h14M12 5v14',arrow:'M5 19 19 5M6 5h13v13'}
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'
-const topics=['Robotics','Programming','Electronics','AI','Aerospace','3D Printing']
+const topics=['Robotics','Programming','Electronics','AI','Aerospace','3D Printing','Other']
 function cover(){
 let pins='',traces=''
 for(let i=0;i<14;i++){
@@ -81,7 +81,7 @@ function guides(){return [
 [0,'PID',t('Robot chiziqda nega tebranadi?','Why does a line follower oscillate?','Почему робот виляет на линии?'),t('PID sozlamalarini o‘zgartirishdan oldin sensor qiymatlarini tekshiring.','Inspect sensor readings before tuning the PID loop.','Перед настройкой PID проверьте показания датчиков.'),t('Har bir sensorni oq va qora yuzada kalibrlang. Past tezlikda I va D ni nolga tushiring. P ni asta oshiring. Tebranish boshlansa P ni pasaytirib, ozgina D qo‘shing.','Calibrate each sensor on white and black. Start slowly with I and D at zero. Raise P gradually. When oscillation starts, lower P and add a small D term.','Откалибруйте датчики на белом и чёрном. На малой скорости обнулите I и D. Постепенно увеличивайте P. При колебаниях уменьшите P и немного добавьте D.')],
 [1,'Git',t('Birinchi pull request','Your first pull request','Первый пул-реквест'),t('Kichik xatoni topdingizmi? Alohida branch oching.','Found a small bug? Start with a separate branch.','Нашли ошибку? Создайте отдельную ветку.'),t('O‘zgarishlarni tekshiring va commit qiling. Tavsifda xatoni qanday takrorlash va tuzatishni qanday sinash mumkinligini yozing.','Test and commit the change. Explain how to reproduce the bug and verify the fix in the pull request description.','Проверьте изменение и сделайте коммит. В описании укажите, как воспроизвести ошибку и проверить исправление.')]
 ].map(([i,tag,title,body,full],n)=>({id:'g'+n,topic:topics[i],tag,title,body,full,author:'Nexora Lab'}))}
-const label=()=>({all:t('Bosh sahifa','Home','Главная'),saved:t('Saqlangan','Saved','Сохранённое')})
+const label=()=>({Other:t('Boshqa','Other','Другое'),all:t('Bosh sahifa','Home','Главная'),saved:t('Saqlangan','Saved','Сохранённое')})
 function render(){
 document.documentElement.lang=language.toLowerCase()
 document.body.classList.toggle('dark',dark)
@@ -103,9 +103,9 @@ feed()
 function saveKey(id){return server?'local:'+id:id}
 function feed(){
 let q=$('#query').value.trim().toLowerCase().replace(/^#/,'')
-let list=[...live,...guides()].filter(p=>(filter==='all'||filter==='following'&&following.includes(p.author)||p.topic===filter||filter==='saved'&&saved.has(saveKey(p.id)))&&[p.title,p.topic,p.body,p.author,p.tag,p.full].join(' ').toLowerCase().includes(q))
+let list=[...live,...guides()].filter(p=>(filter==='all'||filter==='following'&&following.includes(p.author)||p.topic===filter||filter==='saved'&&saved.has(saveKey(p.id)))&&[p.title,p.topic,label()[p.topic],p.body,p.author,p.tag,p.full].join(' ').toLowerCase().includes(q))
 if($('#sort').selectedIndex===1)list.sort((a,b)=>(b.comments||0)-(a.comments||0))
-$('#feed').innerHTML=list.map(p=>`<article><div class="meta row"><span class="tag">${p.topic}</span> · ${(server&&!p.tag?'@':'')+esc(p.author)} ${p.tag?' · #'+p.tag:' · '+p.date}</div>${server&&p.bio?'<p class="meta">'+esc(p.bio)+'</p>':''}<h2>${esc(p.title)}</h2><p>${esc(p.body.slice(0,220))}</p>${p.id==='g0'?cover():''}
+$('#feed').innerHTML=list.map(p=>`<article><div class="meta row"><span class="tag">${esc(label()[p.topic]||p.topic)}</span> · ${(server&&!p.tag?'@':'')+esc(p.author)} ${p.tag?' · #'+p.tag:' · '+p.date}</div>${server&&p.bio?'<p class="meta">'+esc(p.bio)+'</p>':''}<h2>${esc(p.title)}</h2><p>${esc(p.body.slice(0,220))}</p>${p.id==='g0'?cover():''}
 ${p.full?'<details><summary>'+t('Davomini o‘qish','Read more','Читать дальше')+'</summary><div class="full">'+esc(p.full)+'</div></details>':''}
 <footer>${p.tag?'<button data-discuss="'+p.id+'">'+icon('chat')+t('Muhokama boshlash','Start discussion','Начать обсуждение')+'</button>':server?actions(p):'<a class="btn" href="'+repo+'/issues/'+p.id+'">'+icon('chat')+p.comments+' '+t('izoh','comments','коммент.')+icon('arrow')+'</a>'}
 <button class="end ${saved.has(saveKey(p.id))?'active':''}" data-save="${saveKey(p.id)}" aria-pressed="${saved.has(saveKey(p.id))}">${icon('save')}${saved.has(saveKey(p.id))?label().saved:t('Saqlash','Save','Сохранить')}</button></footer>${server&&!p.tag?'<div id="thread'+p.id+'"></div>':''}</article>`).join('')||'<article>'+t('Post topilmadi','No posts found','Постов нет')+'</article>'
@@ -115,7 +115,7 @@ $('#status').innerHTML=(mode==='loading'?t('Yuklanmoqda…','Loading…','Заг
 function compose(p){
 if(server&&!me)return account()
 $('dialog form h2').textContent=$('#create').textContent
-$('#topic').innerHTML=topics.map(x=>'<option>'+x+'</option>').join('')
+$('#topic').innerHTML=topics.map(x=>'<option value="'+x+'">'+(label()[x]||x)+'</option>').join('')
 $('#topic').value=p?.topic||(topics.includes(filter)?filter:topics[0])
 $('#title').placeholder=t('Sarlavha','Title','Заголовок')
 $('#title').value=p?.title||''
@@ -157,7 +157,7 @@ if(server)sync().catch(report)
 else fetch(api+'?state=open&per_page=100',{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{
 live=items.filter(x=>!x.pull_request).map(x=>{
 let topic=topics.find(k=>x.title.startsWith('['+k+']'))
-return {id:String(x.number),topic:topic||'General',title:topic?x.title.slice(topic.length+2).trim():x.title,author:'@'+x.user.login,body:x.body||'',full:(x.body||'').slice(220),date:x.created_at.slice(0,10),comments:x.comments}
+return {id:String(x.number),topic:topic||'Other',title:topic?x.title.slice(topic.length+2).trim():x.title,author:'@'+x.user.login,body:x.body||'',full:(x.body||'').slice(220),date:x.created_at.slice(0,10),comments:x.comments}
 });mode='ok';feed()
 }).catch(()=>{mode='error';feed()})
 </script></html>

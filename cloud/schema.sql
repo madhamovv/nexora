@@ -8,7 +8,7 @@ create table public.posts (
  author_id uuid not null default auth.uid() references public.profiles on delete cascade,
  title text not null check(length(trim(title)) between 1 and 100),
  body text not null check(length(trim(body)) between 1 and 2000),
- topic text not null check(topic in ('Robotics','Programming','Electronics','AI','Aerospace','3D Printing')),
+ topic text not null check(topic in ('Robotics','Programming','Electronics','AI','Aerospace','3D Printing','Other')),
  created timestamptz not null default now()
 );
 create table public.comments (
