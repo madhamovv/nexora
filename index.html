@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexora — Tech community</title>
+<style>
+*{box-sizing:border-box}body{--bg:#f6f7fb;--ink:#1b2032;--card:white;--muted:#626980;--line:#e2e5ee;--accent:#5842da;--soft:#edeaff;margin:0;color:var(--ink);background:var(--bg);font:15px/1.5 system-ui,sans-serif}
+body.dark{--bg:#101119;--card:#191b27;--ink:#f5f4ff;--line:#303446;--muted:#adb3c9;--accent:#b3a4ff;--soft:#302950;color-scheme:dark}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:1220px;margin:auto;padding:0 24px}
+.row,button,.btn,footer{display:flex;align-items:center;gap:10px}
+header .row{min-height:76px;gap:14px}
+.logo{font-size:26px;font-weight:800;letter-spacing:-1.5px;margin-right:auto}
+.logo svg{width:35px;height:35px}
+a,button,select,input,textarea{color:inherit;font:inherit;text-decoration:none}
+button,.btn,select{cursor:pointer;border:0;background:transparent;font-weight:600;border-radius:10px;padding:10px 13px;font-size:14px}
+button:hover,.btn:hover,select:hover,.active{background:var(--soft);color:var(--accent)}
+svg{width:19px;height:19px;flex:none;vertical-align:middle}
+.primary,.primary:hover{background:#6046e9;color:white;justify-content:center}
+.primary:hover{filter:brightness(1.12)}
+input,textarea,form select,.search{background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:11px;width:100%}
+.search{max-width:415px;padding:0 14px;color:var(--muted);margin-right:auto}
+.search input{border:0;min-width:0;color:var(--ink)}
+main{display:grid;grid-template-columns:195px minmax(0,1fr) 252px;gap:28px;padding-top:32px!important;padding-bottom:70px!important}
+nav button{width:100%;margin-bottom:5px;white-space:nowrap}
+small,.meta,footer,p{color:var(--muted)}
+small{display:block;font-size:11px;font-weight:750;letter-spacing:1.4px;text-transform:uppercase;margin:24px 12px 12px}
+nav span{color:var(--accent);font:700 18px monospace;width:19px}
+h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:-1px}h2{font-size:20px;line-height:1.35;letter-spacing:-.45px;margin:12px 0 7px}h3{font-size:16px}
+section{min-width:0}
+.split{justify-content:space-between}
+article,aside>div,dialog{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:21px;margin-top:16px;overflow-wrap:anywhere}
+aside>div{margin:0 0 16px}
+.meta,footer,.note{font-size:13px}
+.tag{background:var(--soft);color:var(--accent);font-weight:650;padding:4px 9px;border-radius:7px}
+.cover{display:block;width:100%;height:auto;border-radius:12px;margin-top:17px}
+footer{border-top:1px solid var(--line);padding-top:10px;margin-top:17px;flex-wrap:wrap}
+footer button,footer a.btn{font-size:13px;padding:6px 8px}
+.end{margin-left:auto}
+aside button{padding:13px 0;width:100%;border-bottom:1px solid var(--line);border-radius:0;text-align:left}
+aside b{color:var(--accent);font:600 13px monospace}
+aside p{margin:12px 0}
+dialog{margin:auto;width:min(510px,94vw);color:var(--ink)}
+dialog::backdrop{background:#10122699}
+form>*{margin-top:13px}textarea{resize:vertical;min-height:155px}
+summary{cursor:pointer;color:var(--accent);font-size:14px;font-weight:600;margin-top:13px}
+.full{white-space:pre-wrap;margin:12px 0} .note{margin:14px 0;color:var(--muted)}
+@media(max-width:1000px){main{grid-template-columns:180px minmax(0,1fr)}aside{display:none}}
+@media(max-width:720px){.wrap{padding:0 14px}main{display:block;padding-top:12px!important}nav{display:flex;overflow:auto;margin-bottom:12px}nav button{width:auto}small{display:none}header .row{flex-wrap:wrap;gap:5px;padding:10px 12px}.search{order:5;max-width:none}.logo{font-size:21px}.logo svg{width:28px}button,.btn,select{padding:9px}.meta{flex-wrap:wrap;gap:6px}article{padding:15px}h1{font-size:22px}footer{gap:2px}header .primary{font-size:12px}}
+</style>
+<header><div class="wrap row">
+<a href="./" class="logo row"><svg viewBox="0 0 36 36"><rect width="36" height="36" fill="#6147ed" rx="11"/><path d="M9 26V10l18 16V10" fill="none" stroke="white" stroke-width="4" stroke-linejoin="round"/></svg>Nexora</a>
+<label class="search row"><span id="lens"></span><input id="query" type="search"></label>
+<select id="lang" aria-label="Language"><option>UZ</option><option>EN</option><option>RU</option></select><button id="theme"></button><button class="primary" id="create"></button>
+</div></header>
+<main class="wrap"><nav></nav><section><div class="row split"><h1></h1><select id="sort"></select></div><div id="feed"></div><div class="note" id="status" role="status"></div></section><aside></aside></main>
+<dialog><form><div class="row split"><h2></h2><button type="button" id="close">✕</button></div><select id="topic"></select><input id="title" required maxlength="100" pattern=".*\S.*"><textarea required maxlength="1100"></textarea><p class="note"></p><button class="primary"></button></form></dialog>
+<script>
+const $=s=>document.querySelector(s), repo='https://github.com/madhamovv/nexora',api='https://api.github.com/repos/madhamovv/nexora/issues',store=localStorage
+let language=store.nexLang||'UZ',dark=store.nexTheme==='dark',filter='all',saved=new Set(JSON.parse(store.nexSaved||'[]')),live=[],mode='loading'
+const t=(a,b,c)=>[a,b,c][['UZ','EN','RU'].indexOf(language)],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const icons={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',save:'M6 3h12v18l-6-4-6 4Z',search:'M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',moon:'M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',chat:'M3 4h18v13H9l-6 4Z',plus:'M5 12h14M12 5v14',arrow:'M5 19 19 5M6 5h13v13'}
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'
+const topics=['Robotics','Programming','Electronics','AI','Aerospace','3D Printing']
+function cover(){
+let pins='',traces=''
+for(let i=0;i<14;i++){
+ pins+='<g transform="translate('+i*21+' 0)"><rect width="12" height="15" y="-5" rx="2"/><rect width="12" height="15" y="119" rx="2"/></g>'
+ traces+='<path d="M0 '+i*20+'h95l50 '+(i<7?45:-45)+'h95"/><circle cx="95" cy="'+i*20+'" r="3"/>'
+}
+return `<svg class="cover" viewBox="0 0 760 260" role="img" aria-label="ESP32"><defs><linearGradient id="bg"><stop stop-color="#151134"/><stop offset="1" stop-color="#5039bc"/></linearGradient><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="1" fill="#c8bcff" opacity=".3"/></pattern></defs>
+<rect width="760" height="260" fill="url(#bg)"/><rect width="760" height="260" fill="url(#dots)"/>
+<g stroke="#a797ff" fill="none" opacity=".45"><g transform="translate(760 0) scale(-1 1)">${traces}</g></g>
+<g font-family="monospace" fill="white"><text x="32" y="58" fill="#b6adff" font-size="16">NEXORA / LAB 01</text><text x="28" y="143" font-size="73" font-weight="bold">ESP32</text><text x="33" y="194" fill="#70f4de" font-size="21">Wi-Fi  +  BLE</text></g>
+<g transform="translate(354 110) rotate(-14) skewX(7)"><rect y="11" width="330" height="130" rx="12" fill="#090925"/><rect width="330" height="130" rx="12" fill="#152139" stroke="#8796ca" stroke-width="2"/><g fill="#f5c579" transform="translate(25)">${pins}</g>
+<rect x="-9" y="42" width="58" height="46" rx="4" fill="#c8d5ec"/><rect x="-8" y="48" width="9" height="34" fill="#516181"/><rect x="73" y="45" width="40" height="40" fill="#080b16" stroke="#aaa7df" stroke-dasharray="3 3" stroke-width="5"/>
+<rect x="151" y="20" width="161" height="90" rx="4" fill="#101224" stroke="#f4cb76"/><path d="M270 28v68h9V37h10v59h10V30" fill="none" stroke="#ffc880" stroke-width="4"/><rect x="154" y="23" width="106" height="84" rx="4" fill="#d6daec"/><text x="173" y="72" font-family="monospace" font-size="22" fill="#495170">ESP32</text><circle cx="133" cy="30" r="5" fill="#52f9ec"/><path d="M55 27h53m-53 76h63" stroke="#8494bd" stroke-width="12" stroke-dasharray="6 5"/></g></svg>`
+}
+function guides(){return [
+[2,'ESP32',t('ESP32 uchun Wi-Fi yoki BLE?','Wi-Fi or BLE for an ESP32?','Что выбрать для ESP32 — Wi-Fi или BLE?'),t('Robotni telefondan boshqarishda ulanish usulini qanday tanlash mumkin?','How should you connect a phone to a robot controller?','Как подключить телефон к контроллеру робота?'),t('Brauzerdan boshqarish uchun ESP32 da Wi-Fi kirish nuqtasi va veb-server yarating. Kichik buyruqlarni mobil ilovadan yuborish uchun BLE ham mos. Ikkalasida ham aloqa uzilsa motorlarni avtomatik to‘xtating.','For browser control, run a Wi-Fi access point and web server on the ESP32. BLE works well for small commands from a mobile app. In either case, stop the motors automatically if commands stop arriving.','Для управления из браузера запустите на ESP32 точку доступа Wi-Fi и веб-сервер. Для коротких команд из приложения подойдёт BLE. При потере связи автоматически останавливайте двигатели.')],
+[0,'PID',t('Robot chiziqda nega tebranadi?','Why does a line follower oscillate?','Почему робот виляет на линии?'),t('PID sozlamalarini o‘zgartirishdan oldin sensor qiymatlarini tekshiring.','Inspect sensor readings before tuning the PID loop.','Перед настройкой PID проверьте показания датчиков.'),t('Har bir sensorni oq va qora yuzada kalibrlang. Past tezlikda I va D ni nolga tushiring. P ni asta oshiring. Tebranish boshlansa P ni pasaytirib, ozgina D qo‘shing.','Calibrate each sensor on white and black. Start slowly with I and D at zero. Raise P gradually. When oscillation starts, lower P and add a small D term.','Откалибруйте датчики на белом и чёрном. На малой скорости обнулите I и D. Постепенно увеличивайте P. При колебаниях уменьшите P и немного добавьте D.')],
+[1,'Git',t('Birinchi pull request','Your first pull request','Первый пул-реквест'),t('Kichik xatoni topdingizmi? Alohida branch oching.','Found a small bug? Start with a separate branch.','Нашли ошибку? Создайте отдельную ветку.'),t('O‘zgarishlarni tekshiring va commit qiling. Tavsifda xatoni qanday takrorlash va tuzatishni qanday sinash mumkinligini yozing.','Test and commit the change. Explain how to reproduce the bug and verify the fix in the pull request description.','Проверьте изменение и сделайте коммит. В описании укажите, как воспроизвести ошибку и проверить исправление.')]
+].map(([i,tag,title,body,full],n)=>({id:'g'+n,topic:topics[i],tag,title,body,full,author:'Nexora Lab'}))}
+const label=()=>({all:t('Bosh sahifa','Home','Главная'),saved:t('Saqlangan','Saved','Сохранённое')})
+function render(){
+document.documentElement.lang=language.toLowerCase()
+document.body.classList.toggle('dark',dark)
+$('#lang').value=language
+$('#theme').innerHTML=icon(dark?'sun':'moon')
+$('#theme').title=t('Rang rejimi','Theme','Тема')
+$('#lens').innerHTML=icon('search')
+$('#query').placeholder=t('Nexora’da qidirish','Search Nexora','Поиск по Nexora')
+$('#create').innerHTML=icon('plus')+t('Post yozish','New post','Создать')
+$('nav').innerHTML=['all','saved',...topics].map((k,i)=>(i===2?'<small>'+t('Bo‘limlar','Topics','Темы')+'</small>':'')+'<button data-filter="'+k+'" class="'+(filter===k?'active':'')+'">'+(i<2?icon(i?'save':'home'):'<span>#</span>')+(label()[k]||k)+'</button>').join('')
+$('h1').textContent=filter==='all'?t('Muhokamalar','Discussions','Обсуждения'):label()[filter]||filter
+let sort=$('#sort'),old=sort.selectedIndex
+sort.innerHTML='<option>'+t('Yangi','Latest','Новые')+'</option><option>'+t('Ko‘p izohli','Most discussed','По комментариям')+'</option>'
+sort.selectedIndex=Math.max(0,old)
+sort.title=t('Saralash','Sort','Сортировка')
+$('aside').innerHTML='<div><h3>'+t('Tezkor qidiruv','Quick search','Быстрый поиск')+'</h3>'+['ESP32','PID','Git'].map((v,i)=>'<button data-search="'+v+'"><b>0'+(i+1)+'</b> #'+v+icon('arrow')+'</button>').join('')+'</div><div><h3>Nexora</h3><p>'+t('Loyihangizni ko‘rsating, savol bering yoki yechimingizni ulashing. Post va izohlar GitHub Issues’da ochiq ko‘rinadi.','Show your build, ask a question or share a fix. Posts and comments are public on GitHub Issues.','Покажите проект, задайте вопрос или поделитесь решением. Посты и комментарии открыты в GitHub Issues.')+'</p><a class="btn active" href="'+repo+'">GitHub '+icon('arrow')+'</a></div>'
+feed()
+}
+function feed(){
+let q=$('#query').value.trim().toLowerCase().replace(/^#/,'')
+let list=[...live,...guides()].filter(p=>(filter==='all'||p.topic===filter||filter==='saved'&&saved.has(p.id))&&[p.title,p.topic,p.body,p.author,p.tag,p.full].join(' ').toLowerCase().includes(q))
+if($('#sort').selectedIndex===1)list.sort((a,b)=>(b.comments||0)-(a.comments||0))
+$('#feed').innerHTML=list.map(p=>`<article><div class="meta row"><span class="tag">${p.topic}</span> · ${esc(p.author)} ${p.tag?' · #'+p.tag:' · '+p.date}</div><h2>${esc(p.title)}</h2><p>${esc(p.body.slice(0,220))}</p>${p.id==='g0'?cover():''}
+${p.full?'<details><summary>'+t('Davomini o‘qish','Read more','Читать дальше')+'</summary><div class="full">'+esc(p.full)+'</div></details>':''}
+<footer>${p.tag?'<button data-discuss="'+p.id+'">'+icon('chat')+t('Muhokama boshlash','Start discussion','Начать обсуждение')+'</button>':'<a class="btn" href="'+repo+'/issues/'+p.id+'">'+icon('chat')+p.comments+' '+t('izoh','comments','коммент.')+icon('arrow')+'</a>'}
+<button class="end ${saved.has(p.id)?'active':''}" data-save="${p.id}" aria-pressed="${saved.has(p.id)}">${icon('save')}${saved.has(p.id)?label().saved:t('Saqlash','Save','Сохранить')}</button></footer></article>`).join('')||'<article>'+t('Post topilmadi','No posts found','Постов нет')+'</article>'
+$('#status').innerHTML=(mode==='loading'?t('Yuklanmoqda…','Loading…','Загрузка…'):mode==='error'?t('GitHub’dan postlar yuklanmadi.','Could not load GitHub posts.','Не удалось загрузить посты GitHub.'):'')+' <a href="'+repo+'/issues">GitHub Issues ↗</a>'
+}
+function compose(p){
+$('form h2').textContent=$('#create').textContent
+$('#topic').innerHTML=topics.map(x=>'<option>'+x+'</option>').join('')
+$('#topic').value=p?.topic||(topics.includes(filter)?filter:topics[0])
+$('#title').placeholder=t('Sarlavha','Title','Заголовок')
+$('#title').value=p?.title||''
+$('textarea').placeholder=t('Loyiha yoki savolingizni yozing','Describe your project or question','Опишите проект или вопрос')
+$('textarea').value=''
+$('form p').textContent=t('GitHub hisobingiz orqali tasdiqlaganingizdan so‘ng post hammaga ko‘rinadi. Maxfiy ma’lumot yozmang.','Confirm on GitHub to publish publicly. Keep private information out of your post.','Подтвердите публикацию в GitHub. Не указывайте личные данные.')
+$('form .primary').textContent=t('GitHub’da davom etish ↗','Continue on GitHub ↗','Продолжить в GitHub ↗')
+$('dialog').showModal()
+}
+$('form').onsubmit=e=>{
+e.preventDefault()
+let body=$('textarea').value.trim()
+if(!body)return $('textarea').focus()
+let url=new URL(repo+'/issues/new')
+url.searchParams.set('title','['+$('#topic').value+'] '+$('#title').value.trim())
+url.searchParams.set('body',body)
+window.open(url,'_blank','noopener')
+}
+$('#close').onclick=()=>$('dialog').close()
+$('#create').onclick=()=>compose()
+$('#lang').onchange=e=>{store.nexLang=language=e.target.value;render()}
+$('#theme').onclick=()=>{dark=!dark;store.nexTheme=dark?'dark':'light';render()}
+$('#query').oninput=$('#sort').onchange=feed
+document.addEventListener('click',e=>{
+const d=e.target.closest('button')?.dataset
+if(!d)return
+if(d.filter||d.search){filter=d.filter||'all';$('#query').value=d.search||'';render()}
+if(d.save){saved.has(d.save)?saved.delete(d.save):saved.add(d.save);store.nexSaved=JSON.stringify([...saved]);feed()}
+if(d.discuss)compose(guides().find(p=>p.id===d.discuss))
+})
+render()
+fetch(api+'?state=open&per_page=100',{signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(items=>{
+live=items.filter(x=>!x.pull_request).map(x=>{
+let topic=topics.find(k=>x.title.startsWith('['+k+']'))
+return {id:String(x.number),topic:topic||'General',title:topic?x.title.slice(topic.length+2).trim():x.title,author:'@'+x.user.login,body:x.body||'',full:(x.body||'').slice(220),date:x.created_at.slice(0,10),comments:x.comments}
+});mode='ok';feed()
+}).catch(()=>{mode='error';feed()})
+</script></html>
