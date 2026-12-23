@@ -42,7 +42,7 @@ const inbox = () => t('Xabarlar', 'Messages', 'Сообщения'),
 const members = () => t('A’zolar', 'Members', 'Участники'),
   loading = () => t('Yuklanmoqda…', 'Loading…', 'Загрузка…')
 const mediaHint = () =>
-  t('Rasm yoki video', 'Image or video', 'Фото или видео') + ' · JPG, PNG, WebP, MP4, WebM · 20 MB'
+  t('Rasm, video yoki 3D model', 'Image, video or 3D model', 'Фото, видео или 3D-модель') + ' · JPG, PNG, WebP, MP4, WebM, STL, 3MF · 20 MB'
 const topicName = (k) =>
   ({
     Other: t('Boshqa', 'Other', 'Другое'),
@@ -523,6 +523,12 @@ function media(p) {
   if (!p.media) return ''
   const src = mediaLinks.get(p.media)?.url
   if (!src) return empty(t('Fayl topilmadi', 'File unavailable', 'Файл недоступен'))
+  if (/\.(stl|3mf)$/.test(p.media)){
+    const ext=p.media.split('.').pop()
+    const url=new URL(src)
+    url.searchParams.set('download','nexora.'+ext)
+    return '<a class="link" rel="noopener noreferrer" href="'+esc(url.href)+'">'+ext.toUpperCase()+' · '+t('Modelni yuklab olish','Download model','Скачать модель')+' ↓</a>'
+  }
   return /\.(mp4|webm)$/.test(p.media)
     ? `<video controls playsinline class="attachment" preload="metadata" src="${esc(src)}"></video>`
     : `<img loading="lazy" class="attachment" alt="${esc(p.title)}" src="${esc(src)}">`
@@ -610,7 +616,7 @@ function compose(p = {}) {
  <select aria-label="${t('Bo‘lim', 'Topic', 'Тема')}" name="topic">${topics.map((k) => '<option ' + (topic === k ? 'selected' : '') + ' value="' + k + '">' + topicName(k) + '</option>').join('')}</select>
  <input required name="title" maxlength="100" placeholder="${t('Sarlavha', 'Title', 'Заголовок')}" value="${esc(p.title)}">
  <textarea required name="body" maxlength="2000" rows="6" placeholder="${t('Loyiha yoki savolingiz haqida yozing', 'Describe your project or question', 'Опишите проект или вопрос')}">${editing ? esc(p.body) : ''}</textarea>
- ${editing ? media(p) : '<label>' + mediaHint() + '<input type="file" name="file" accept="' + Object.keys(mediaTypes).join(',') + '"></label><div id="preview"></div>'}
+ ${editing ? media(p) : '<label>' + mediaHint() + '<input type="file" name="file" accept="' + Object.keys(mediaTypes).concat('.stl','.3mf').join(',') + '"></label><div id="preview"></div>'}
  <p class="small">${t('Post va biriktirilgan fayl hammaga ko‘rinadi.', 'Your post and attachment will be public.', 'Пост и вложение будут видны всем.')}</p>
  ${primary(editing ? save() : t('E’lon qilish', 'Publish', 'Опубликовать'))}</form>`,
     true,
@@ -623,9 +629,14 @@ function compose(p = {}) {
       box.replaceChildren()
       $('#panel .warn').textContent = ''
       if (!file) return
-      if (file.size > 20971520 || !mediaTypes[file.type]) {
+      if (file.size > 20971520 || !format(file)) {
         e.target.value = ''
         return fail(Error(mediaHint()))
+      }
+      if(['stl','3mf'].includes(format(file))){
+        box.textContent=file.name+' · '+t('Faqat geometriya saqlanadi','Only geometry is kept','Сохраняется только геометрия')
+        box.append(btn('clearFile',del(),'','compact danger'))
+        return
       }
       previewURL = URL.createObjectURL(file)
       const el = document.createElement(file.type.startsWith('video/') ? 'video' : 'img')

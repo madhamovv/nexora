@@ -10,7 +10,7 @@ The production edition supports email signup, recovery, profiles, follows, searc
 
 ### Fresh project setup
 
-1. Apply `cloud/schema.sql`, `cloud/community.sql` , `cloud/access.sql` and `cloud/handles.sql` in order to an empty Supabase project. These are one-time migrations.
+1. Apply `cloud/schema.sql`, `cloud/community.sql`, `cloud/access.sql`, `cloud/handles.sql` and `cloud/media.sql` in order to an empty Supabase project. These are one-time migrations.
 2. Set the Auth site URL and allowed redirect to your production origin. Enable email confirmation. Configure a production SMTP sender before opening signups to a wider audience.
 3. Set `CLOUD_URL` and `CLOUD_KEY` in Vercel. Use a **publishable** key. Both values ship in the browser bundle. Do not supply secrets or a service-role key.
 4. Run `npm ci` and `npm run build` with Node 24 or later and deploy only `dist`. For local builds, `node --env-file=.env.local cloud/build.mjs` reads these two variables. Never serve the repository root.
@@ -18,7 +18,7 @@ The production edition supports email signup, recovery, profiles, follows, searc
 
 ### Privacy and limits
 
-Profiles, posts, attachments, votes and comments are public. The private Storage bucket gives readers one-hour signed links to published attachments. Each post supports one JPG, PNG, WebP, MP4 or WebM file up to 20 MiB. Users can block direct messages. Only participants can read a thread through the app. Messages are stored in the database without end-to-end encryption. In-app notifications and open chats refresh periodically while the tab is visible. Bookmarks stay on the device. The saved feed retrieves up to 200 recent saved identifiers.
+Profiles, posts, attachments, votes and comments are public. The private Storage bucket gives readers one-hour signed links to published attachments. Each post supports one JPG, PNG, WebP, MP4, WebM, STL or 3MF file up to 20 MiB. Users can block direct messages. Only participants can read a thread through the app. Messages are stored in the database without end-to-end encryption. In-app notifications and open chats refresh periodically while the tab is visible. Bookmarks stay on the device. The saved feed retrieves up to 200 recent saved identifiers.
 
 ### Moderation
 
@@ -35,16 +35,22 @@ This role can review reports and remove public posts and comments. It cannot vie
 
 ### Integration checks
 
-Use an isolated test project. The tests write data. Provide three disposable confirmed Auth fixtures in a local JSON array with id, email and password for each. Only addresses ending in @example.invalid are accepted. Create a profile for the third account and grant it the test moderator role. Supply a small PNG and MP4 as test fixtures. Remove the accounts and test data afterwards. Never commit the fixture file.
+Use an isolated test project. The tests write data. Provide three disposable confirmed Auth fixtures in a local JSON array with id, email and password for each. Only addresses ending in @example.invalid are accepted. Create a profile for the third account and grant it the test moderator role. Supply a small JPEG and MP4 as test fixtures. Remove the accounts and test data afterwards. Never commit the fixture file.
 
 ```sh
-node --env-file=.env.local tests/community.mjs /private/accounts.json /private/test.png /private/test.mp4
+node --env-file=.env.local tests/community.mjs /private/accounts.json /private/test.jpg /private/test.mp4
 node --env-file=.env.local cloud/build.mjs
 npm install --no-save --package-lock=false jsdom@26
 node tests/ui.cjs /private/accounts.json
 ```
 
 The first test checks the live API and file transfers. The second uses a simulated DOM with a built client. Neither sends a confirmation email.
+
+## Uploads
+
+Deploy cloud/upload.ts and its sibling clean.js as the nexora-upload Supabase Edge Function. It authenticates each bearer token with Auth.getUser before reading the file. Keep the service key on the server. Set the allowed origin for your site. Apply media.sql to close direct client uploads. Public posts and their attachments are visible to visitors.
+
+Images are flattened onto white, resized to 1920 px maximum and re-encoded as JPEG. Video is remuxed. STL is rebuilt as binary. Only simple core mesh 3MF files are supported. Auxiliary files, slicer settings and metadata are discarded. The model XML limit is 10 MB and ASCII STL is limited to 8 MB. Total input and output must each fit within 20 MiB. Validation is not a malware scan.
 
 ## Mobile sign-in
 

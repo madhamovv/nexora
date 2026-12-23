@@ -30,11 +30,31 @@ async function signMedia(rows) {
   for (const item of result)
     if (item.signedUrl) mediaLinks.set(item.path, { url: item.signedUrl, until: Date.now() + 3300000 })
 }
+function format(file) {
+  const ext=file.name.split('.').pop().toLowerCase()
+  if (['stl','3mf'].includes(ext)) return ext
+  return mediaTypes[file.type] === (ext==='jpeg'?'jpg':ext) ? mediaTypes[file.type] : null
+}
 async function upload(file) {
-  if (!mediaTypes[file.type] || file.size > 20971520 || !file.size) throw Error(mediaHint())
-  const path = user.id + '/' + crypto.randomUUID() + '.' + mediaTypes[file.type]
-  await read(files.upload(path, file, { contentType: file.type }))
-  return path
+  let ext=format(file), body=file
+  if(!ext || file.size>20971520) throw Error(mediaHint())
+  if(file.type.startsWith('image/') && !['stl','3mf'].includes(ext)){
+    const img=await createImageBitmap(file)
+    const canvas=document.createElement('canvas')
+    const scale=Math.min(1,1920/Math.max(img.width,img.height))
+    canvas.width=Math.max(1,Math.round(img.width*scale))
+    canvas.height=Math.max(1,Math.round(img.height*scale))
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#fff'
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(img,0,0,canvas.width,canvas.height)
+    img.close()
+    body=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.94))
+    ext='jpg'
+  }
+  const {data,error}=await db.functions.invoke('nexora-upload?ext='+ext,{body,headers:{'Content-Type':'application/octet-stream'}})
+  if(error||!data?.path)throw Error(t('Fayl qabul qilinmadi. Format va hajmni tekshiring.', 'Upload rejected. Check file format and size.', 'Проверьте формат и размер файла.'))
+  return data.path
 }
 async function removePost(id) {
   const p = await read(table('posts').delete().eq('id', id).select('media').single())
