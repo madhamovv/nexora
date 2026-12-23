@@ -99,9 +99,9 @@ function fail(err) {
     {
       23505: t('Bu nom yoki yozuv allaqachon mavjud.', 'Already in use or submitted.', 'Уже существует.'),
       invalid_credentials: t(
-        'Email yoki parol xato.',
-        'Invalid email or password.',
-        'Неверная почта или пароль.',
+        'Login yoki parol xato.',
+        'Invalid username, email or password.',
+        'Неверный логин или пароль.',
       ),
       email_not_confirmed: t(
         'Avval emailingizni tasdiqlang.',
@@ -159,8 +159,78 @@ function requireUser() {
   auth()
   return false
 }
+const marks = {
+  google:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.8 12.2c0-.7-.06-1.4-.18-2H12v3.86h5.5a4.7 4.7 0 0 1-2.04 3.1 6.2 6.2 0 0 1-3.46.98A6.12 6.12 0 1 1 12 5.9c1.6 0 3 .56 4.1 1.61l2.88-2.88A10.05 10.05 0 1 0 12 22c5.94 0 9.8-4.12 9.8-9.8Z"/></svg>',
+  apple:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.1 1c.1 1.3-.5 2.6-1.3 3.5-.8.9-2 1.6-3.3 1.5-.1-1.2.4-2.5 1.3-3.4.8-.9 2.1-1.5 3.3-1.6ZM20.9 8.4c-3.4 2-3 6.7.5 8.1-.4 1.3-1.1 2.6-2.1 4-1 1.3-1.9 2.4-3.4 2.4-1.3 0-2-1-3.8-1-1.7 0-2.6 1-3.9 1-1.5 0-2.6-1.5-3.4-2.7C2 16.2 1.4 10.6 4.2 7.8c1.1-1.1 2.5-1.7 4-1.7 1.4 0 2.9 1.1 3.9 1.1s2.9-1.2 4.6-1.2c1.7 0 3.3.8 4.2 2.4Z"/></svg>',
+  email:
+    '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg>',
+}
+let external = {}
+async function methods() {
+  const token = show(login(), '<div id="choices"></div>')
+  panel.classList.add('sheet')
+  const choices = () => {
+    if (token !== modalSeq) return
+    const option = (type, label) => {
+      const off = type !== 'email' && !external[type]
+      return (
+        '<button type="button" class="provider" data-do="provider" data-id="' +
+        type +
+        '" ' +
+        (off ? 'disabled' : '') +
+        '>' +
+        marks[type] +
+        '<span>' +
+        label +
+        '</span>' +
+        (off ? '<span class="later">' + t('Ulanmagan', 'Unavailable', 'Недоступно') + '</span>' : '') +
+        '</button>'
+      )
+    }
+    $('#choices').innerHTML =
+      option('google', t('Google orqali kirish', 'Continue with Google', 'Войти через Google')) +
+      option('apple', t('Apple orqali kirish', 'Continue with Apple', 'Войти через Apple')) +
+      option('email', t('Email yoki username', 'Email or username', 'Почта или имя'))
+  }
+  choices()
+  try {
+    const r = await fetch(CLOUD_URL + '/auth/v1/settings', { headers: { apikey: CLOUD_KEY } })
+    if (r.ok) {
+      external = (await r.json()).external || {}
+      choices()
+    }
+  } catch {}
+}
+async function provider(type) {
+  if (type === 'email') return auth('credentials')
+  if (['google', 'apple'].includes(type) && external[type]) {
+    await read(db.auth.signInWithOAuth({ provider: type, options: { redirectTo: location.origin + '/' } }))
+  }
+}
+const alias = (name) => 'nx-' + name.toLowerCase() + '@accounts.invalid'
+async function signup(name, password) {
+  const { data, error } = await db.functions.invoke('nexora-register', { body: { name, password } })
+  if (error) {
+    const result = await error.context?.json?.().catch(() => null)
+    if (result?.code === 'taken') throw { code: '23505' }
+    if (result?.code === 'slow') throw { code: 'SLOW_DOWN' }
+    throw Error(
+      t(
+        'Akkaunt yaratilmadi. Nom va parolni tekshiring.',
+        'Could not register. Check your username and password.',
+        'Не удалось создать аккаунт. Проверьте имя и пароль.',
+      ),
+    )
+  }
+  if (data?.code !== 'created') throw Error('Signup unavailable')
+  await read(db.auth.signInWithPassword({ email: alias(name), password }))
+}
 function auth(kind = 'login', email = '') {
-  const register = kind === 'join',
+  if (kind === 'login') return methods()
+  const emailJoin = kind === 'emailJoin',
+    register = kind === 'join' || emailJoin,
     reset = kind === 'reset',
     update = kind === 'update'
   const title = register
@@ -170,15 +240,88 @@ function auth(kind = 'login', email = '') {
       : update
         ? t('Yangi parol', 'New password', 'Новый пароль')
         : login()
+  const fields = []
+  if (emailJoin)
+    fields.push('<label>Email<input required name="email" type="email" autocomplete="email"></label>')
+  if (register)
+    fields.push(
+      '<label>' +
+        t('Foydalanuvchi nomi', 'Username', 'Имя пользователя') +
+        '<input required name="handle" autocapitalize="none" autocomplete="username" pattern="[a-zA-Z0-9_]{3,24}" placeholder="a–z, 0–9, _ · 3–24"></label>',
+    )
+  else if (!update)
+    fields.push(
+      '<label>' +
+        (reset
+          ? 'Email'
+          : t('Email yoki foydalanuvchi nomi', 'Email or username', 'Почта или имя пользователя')) +
+        '<input required type="' +
+        (reset ? 'email' : 'text') +
+        '" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" value="' +
+        esc(email) +
+        '"></label>',
+    )
+  if (!reset)
+    fields.push(
+      '<label>' +
+        t('Parol', 'Password', 'Пароль') +
+        '<input required type="password" name="password" autocomplete="' +
+        (register || update ? 'new-password' : 'current-password') +
+        '" minlength="8" maxlength="72" placeholder="8–72"></label>',
+    )
+  if (register && !emailJoin)
+    fields.push(
+      '<p class="small">' +
+        t(
+          'Email shart emas. Parolingizni saqlang, uni email orqali tiklab bo‘lmaydi.',
+          'No email needed. Save your password. Email recovery is unavailable for username accounts.',
+          'Почта не требуется. Сохраните пароль, восстановить его по почте нельзя.',
+        ) +
+        '</p>',
+    )
+  if (emailJoin)
+    fields.push(
+      '<p class="small">' +
+        t(
+          'Hozircha tasdiqlash xati faqat loyiha jamoasiga yuboriladi.',
+          'Confirmation emails are currently limited to project team members.',
+          'Подтверждение по почте доступно только команде проекта.',
+        ) +
+        '</p>',
+    )
+  if (reset)
+    fields.push(
+      '<p class="small">' +
+        t(
+          'Faqat email bilan ochilgan hisoblar uchun.',
+          'For email accounts only.',
+          'Только для аккаунтов с почтой.',
+        ) +
+        '</p>',
+    )
   show(
     title,
-    `<form id="auth">
- ${update ? '' : '<label>Email<input required type="email" name="email" autocomplete="email" value="' + esc(email) + '"></label>'}
- ${register ? '<label>' + t('Foydalanuvchi nomi', 'Username', 'Имя пользователя') + '<input required autocomplete="username" name="handle" pattern="[a-zA-Z0-9_]{3,24}" placeholder="a–z, 0–9, _ · 3–24"></label>' : ''}
- ${reset ? '' : '<label>' + t('Parol', 'Password', 'Пароль') + '<input required name="password" type="password" autocomplete="' + (register || update ? 'new-password' : 'current-password') + '" minlength="8" maxlength="128" placeholder="8–128"></label>'}
- ${primary(title)}</form><div class="tools" style="margin-top:14px">${update ? '' : btn(register || reset ? 'login' : 'join', register || reset ? login() : join(), '', 'compact soft')}
- ${kind === 'login' ? btn('reset', t('Parolni unutdingizmi?', 'Forgot password?', 'Забыли пароль?'), '', 'compact') : ''}</div>`,
+    '<form id="auth">' +
+      fields.join('') +
+      primary(title) +
+      '</form><div class="tools" style="margin-top:14px">' +
+      (update
+        ? ''
+        : btn(
+            register || reset ? 'login' : 'join',
+            register || reset ? login() : join(),
+            '',
+            'compact soft',
+          )) +
+      (register
+        ? btn(emailJoin ? 'join' : 'emailJoin', emailJoin ? 'Username' : 'Email', '', 'compact')
+        : '') +
+      (kind === 'credentials'
+        ? btn('reset', t('Parolni unutdingizmi?', 'Forgot password?', 'Забыли пароль?'), '', 'compact')
+        : '') +
+      '</div>',
   )
+  panel.classList.add('sheet')
   bind('#auth', async (d) => {
     if (update) {
       await read(db.auth.updateUser({ password: d.password }))
@@ -186,24 +329,30 @@ function auth(kind = 'login', email = '') {
       panel.close()
       return start()
     }
-    const redirectTo = location.origin + '/'
-    const credentials = { email: d.email.trim(), password: d.password }
+    const id = (d.email || d.handle).trim().toLowerCase()
     if (reset) {
-      await read(db.auth.resetPasswordForEmail(credentials.email, { redirectTo }))
-      return verify(d.email, false)
+      await read(db.auth.resetPasswordForEmail(id, { redirectTo: location.origin + '/' }))
+      return verify(id, false)
     }
-    if (register) {
+    if (emailJoin) {
       const name = d.handle.toLowerCase()
       if ((await read(table('profiles').select('name').eq('name', name))).length) throw { code: '23505' }
       const result = await read(
-        db.auth.signUp({ ...credentials, options: { data: { handle: name }, emailRedirectTo: redirectTo } }),
+        db.auth.signUp({
+          email: id,
+          password: d.password,
+          options: { data: { handle: name }, emailRedirectTo: location.origin + '/' },
+        }),
       )
-      if (!result.session) return verify(d.email, true)
-    } else {
+      if (!result.session) return verify(id, true)
+    } else if (register) await signup(id, d.password)
+    else {
       try {
-        await read(db.auth.signInWithPassword(credentials))
+        await read(
+          db.auth.signInWithPassword({ email: id.includes('@') ? id : alias(id), password: d.password }),
+        )
       } catch (e) {
-        if (e.code === 'email_not_confirmed') return verify(credentials.email, true)
+        if (e.code === 'email_not_confirmed') return verify(id, true)
         throw e
       }
     }
@@ -311,6 +460,8 @@ function chromeUI() {
   $('#create').innerHTML = icon('plus') + write()
   $('#create').title = write()
   if (!$('#access')) $('#create').insertAdjacentHTML('afterend', '<div id="access"></div>')
+  $('#access').classList.toggle('guest', !user)
+  document.body.classList.toggle('visitor', !user)
   $('#access').innerHTML = user
     ? btn('profile', avatar(user.name), user.id, 'plain', '@' + user.name)
     : btn('login', login(), '', 'compact') + btn('join', join(), '', 'active')
@@ -890,8 +1041,10 @@ const handlers = {
   close: () => panel.close(),
   login: () => auth(),
   join: () => auth('join'),
+  emailJoin: () => auth('emailJoin'),
+  provider,
   update: () => auth('update'),
-  reset: () => auth('reset', $('#auth input')?.value),
+  reset: () => auth('reset', $('#auth input')?.value.includes('@') ? $('#auth input').value : ''),
   async resend(email) {
     await read(db.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin + '/' } }))
     $('#panel .warn').textContent = t('Xat yuborildi', 'Email sent', 'Письмо отправлено')

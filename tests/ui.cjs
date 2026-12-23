@@ -61,6 +61,7 @@ async function login(i) {
   await page.click('[data-do=join]')
   assert(page.$('#auth input[name=handle]').required)
   await page.click('#panel [data-do=login]')
+  await page.click('#panel [data-id=email]')
   await page.submit('#auth', { email: users[i].email, password: users[i].password })
   await page.until('#access [data-do=profile]')
   return page

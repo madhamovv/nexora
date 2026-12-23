@@ -10,7 +10,7 @@ The production edition supports email signup, recovery, profiles, follows, searc
 
 ### Fresh project setup
 
-1. Apply `cloud/schema.sql`, `cloud/community.sql` and `cloud/access.sql` in order to an empty Supabase project. These are one-time migrations.
+1. Apply `cloud/schema.sql`, `cloud/community.sql` , `cloud/access.sql` and `cloud/handles.sql` in order to an empty Supabase project. These are one-time migrations.
 2. Set the Auth site URL and allowed redirect to your production origin. Enable email confirmation. Configure a production SMTP sender before opening signups to a wider audience.
 3. Set `CLOUD_URL` and `CLOUD_KEY` in Vercel. Use a **publishable** key. Both values ship in the browser bundle. Do not supply secrets or a service-role key.
 4. Run `npm ci` and `npm run build` with Node 24 or later and deploy only `dist`. For local builds, `node --env-file=.env.local cloud/build.mjs` reads these two variables. Never serve the repository root.
@@ -27,7 +27,8 @@ No account is promoted automatically. Only a database administrator should grant
 ```sql
 insert into nexora_private.moderators(account)
 select p.id from public.profiles p join auth.users u on p.id=u.id
-where p.id = '<verified-user-uuid>'::uuid and u.email_confirmed_at is not null;
+where p.id = '<verified-user-uuid>'::uuid and u.email_confirmed_at is not null
+and coalesce(u.raw_app_meta_data->>'nexora_mode','') <> 'username';
 ```
 
 This role can review reports and remove public posts and comments. It cannot view other people's private messages. Without a moderator, reports remain queued.
@@ -44,6 +45,10 @@ node tests/ui.cjs /private/accounts.json
 ```
 
 The first test checks the live API and file transfers. The second uses a simulated DOM with a built client. Neither sends a confirmation email.
+
+## Mobile sign-in
+
+Deploy cloud/register.ts as the nexora-register Supabase Edge Function with gateway JWT checks off. The handler checks the publishable key. Set the allowed origin in that file to match your site. Username accounts use internal accounts.invalid aliases with no email recovery. Never rely on these aliases for proof of identity. Enable Google and Apple in Supabase Auth with your own provider credentials to activate the corresponding buttons. Run tests/registration.mjs and tests/handle-ui.cjs only against disposable installations.
 
 ## Run the local SQLite edition on Linux
 
