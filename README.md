@@ -10,7 +10,7 @@ The production edition supports email signup, recovery, profiles, follows, searc
 
 ### Fresh project setup
 
-1. Apply `cloud/schema.sql`, `cloud/community.sql`, `cloud/access.sql`, `cloud/handles.sql` and `cloud/media.sql` in order to an empty Supabase project. These are one-time migrations.
+1. Apply `cloud/schema.sql`, `cloud/community.sql`, `cloud/access.sql`, `cloud/handles.sql`, `cloud/media.sql` and `cloud/support.sql` in order to an empty Supabase project. These are one-time migrations.
 2. Set the Auth site URL and allowed redirect to your production origin. Enable email confirmation. Configure a production SMTP sender before opening signups to a wider audience.
 3. Set `CLOUD_URL` and `CLOUD_KEY` in Vercel. Use a **publishable** key. Both values ship in the browser bundle. Do not supply secrets or a service-role key.
 4. Run `npm ci` and `npm run build` with Node 24 or later and deploy only `dist`. For local builds, `node --env-file=.env.local cloud/build.mjs` reads these two variables. Never serve the repository root.
@@ -93,3 +93,7 @@ The test uses an isolated temporary database and two accounts.
 ## Static preview
 
 The original standalone index.html runs independently using [GitHub Issues](https://github.com/madhamovv/nexora/issues). It has no access to the server database. Post drafts in this mode open GitHub for confirmation and can appear in browser history. Avoid private information. Topic prefixes such as [Robotics] select a category. Three built-in Lab guides remain available when the public API is rate limited.
+
+## Contact admin
+
+Signed-in members can submit five requests per hour and view replies in the same panel. Until an administrator is assigned, requests remain queued with a visible notice. Moderators use the support inbox to reply once per request. Run tests/support.sql in a disposable project after the migrations to verify access controls. It rolls back the fixtures.

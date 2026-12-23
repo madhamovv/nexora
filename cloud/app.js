@@ -109,6 +109,7 @@ function fail(err) {
         'Сначала подтвердите почту.',
       ),
       DM_DISABLED: t('Bu suhbat bloklangan.', 'This chat is blocked.', 'Чат заблокирован.'),
+      SUPPORT_LIMIT: t('Bir soatda 5 tagacha murojaat yuborish mumkin.', 'Limit of 5 requests per hour.', 'Не более 5 обращений в час.'),
       SLOW_DOWN: t('Bir daqiqa kuting.', 'Wait a minute.', 'Подождите минуту.'),
     }[err.code === 'P0001' ? err.message : err.code] ||
     err.message ||
@@ -434,6 +435,7 @@ function nav() {
     (user
       ? link('inbox', 'chat', inbox(), '', badges[0]) + link('alerts', 'bell', bell(), '', badges[1])
       : '') +
+    link('support','shield',contactTitle()) +
     (mod ? link('admin', 'shield', t('Boshqaruv', 'Moderation', 'Модерация')) : '') +
     '<small>' +
     t('Bo‘limlar', 'Topics', 'Темы') +
@@ -742,6 +744,46 @@ function reportDialog(key) {
     notify(t('Shikoyat saqlandi', 'Report received', 'Жалоба принята'))
   })
 }
+const contactTitle = () => mod ? t('Murojaatlar','Support inbox','Обращения') : t('Admin bilan bog‘lanish','Contact admin','Связаться с админом')
+async function support(offset = 0) {
+  if (!requireUser()) return
+  offset = Number(offset) || 0
+  const token = show(contactTitle(), loading())
+  const [status, rows] = await Promise.all([
+    read(table('support_status').select().single()),
+    read(table('support_requests').select('id,body,answer,created,profiles(name)')
+      .order('created',{ascending:false}).order('id',{ascending:false}).range(offset,offset+10)),
+  ])
+  if (token !== modalSeq) return
+  const send = t('Yuborish','Send','Отправить')
+  const reply = t('Admin javobi','Admin reply','Ответ администратора')
+  const form = (id,label) => '<form id="ticket'+id+'"><label>'+label+
+    '<textarea required name="body" maxlength="1500" rows="3"></textarea></label>'+primary(send)+'</form>'
+  const intro = mod ? '' : '<p class="subtle">'+t('Murojaatni faqat siz va adminlar ko‘radi. Parol yoki tasdiqlash kodini yozmang.',
+    'Only you and admins can view this request. Never share passwords or codes.',
+    'Обращение видите только вы и администраторы. Не указывайте пароль или коды.')+'</p>'+
+    (status.staffed?'':'<p><strong>'+t('Hali admin tayinlanmagan. Xabaringiz saqlanadi, javobni admin tayinlangach shu yerda ko‘rasiz.',
+    'No admin is assigned yet. Your message will be saved. Check here for replies once an admin is assigned.',
+    'Администратор пока не назначен. Сообщение сохранится, ответ появится здесь после назначения.')+'</strong></p>')+
+    form('',t('Xabaringiz','Your message','Ваше сообщение'))
+  show(contactTitle(),intro+rows.slice(0,10).map(r=>
+    '<div class="entry"><div class="subtle small">#'+r.id+' · '+(mod?'@'+esc(r.profiles.name)+' · ':'')+when(r.created)+'</div><p>'+esc(r.body)+'</p>'+
+    (r.answer?'<strong>'+reply+'</strong><p>'+esc(r.answer)+'</p>':mod?form(r.id,reply):'<small>'+t('Javob kutilmoqda','Awaiting reply','Ожидает ответа')+'</small>')+'</div>'
+  ).join('')+(mod&&!rows.length?empty(t('Murojaatlar yo‘q','No requests','Нет обращений')):'')+
+  '<div class="tools">'+(offset?btn('support','←',offset-10):'')+btn('support',t('Yangilash','Refresh','Обновить'),offset)+(rows.length>10?btn('support','→',offset+10):'')+'</div>')
+  function handle(id) {
+    bind('#ticket'+id,async ({body})=>{
+      if(!body.trim()) throw Error(t('Xabar yozing','Enter a message','Введите сообщение'))
+      const stamp=modalSeq
+      const q=table('support_requests')
+      await read((id?q.update({answer:body.trim()}).eq('id',id):q.insert({body:body.trim()})).select('id').single())
+      if(stamp===modalSeq) await support()
+      notify(t('Xabar saqlandi','Message saved','Сообщение сохранено'))
+    })
+  }
+  if(!mod) handle('')
+  else rows.slice(0,10).filter(r=>!r.answer).forEach(r=>handle(r.id))
+}
 async function admin() {
   if (!mod) return
   const token = show(t('Boshqaruv', 'Moderation', 'Модерация'), loading())
@@ -795,7 +837,7 @@ async function profile(id) {
     `<div class="row">${avatar(p.name, true)}<p class="panelbody">${esc(p.bio)}</p></div>
  ${
    own
-     ? `<form id="bio"><label>Bio<textarea name="bio" maxlength="240">${esc(p.bio)}</textarea></label><div class="tools"><button class="primary" type="submit">${save()}</button>${btn('update', t('Parolni o‘zgartirish', 'Change password', 'Сменить пароль'))}${btn('logout', t('Chiqish', 'Sign out', 'Выйти'), '', 'danger')}</div></form>`
+     ? `<form id="bio"><label>Bio<textarea name="bio" maxlength="240">${esc(p.bio)}</textarea></label><div class="tools"><button class="primary" type="submit">${save()}</button>${btn('update', t('Parolni o‘zgartirish', 'Change password', 'Сменить пароль'))}${btn('support',contactTitle())}${btn('logout', t('Chiqish', 'Sign out', 'Выйти'), '', 'danger')}</div></form>`
      : `<div class="tools" style="margin-top:16px">${btn('follow', subs.includes(id) ? t('Obunani bekor qilish', 'Unfollow', 'Отписаться') : t('Obuna', 'Follow', 'Подписаться'), id, 'primary')}
  ${btn('chat', icon('chat') + inbox(), id, 'soft')}${user ? blockButton(id) : ''}</div>`
  }
@@ -1080,6 +1122,7 @@ const handlers = {
   chat,
   inbox: messages,
   alerts,
+  support,
   admin,
   block,
   older: () => loadChat(true),

@@ -66,6 +66,10 @@ async function test() {
   await first.submit('#auth', { handle: user, password })
   await first.until('#access [data-do=profile]')
   console.log('Username registration via UI passed')
+  await first.click('nav [data-do=support]')
+  await first.submit('#ticket',{body:'Private support test'})
+  await first.until('#panel .entry p', e=>e.textContent==='Private support test')
+  console.log('Support request saved and reloaded')
   await other.click('#access [data-do=login]')
   assert(other.$('#panel.sheet'))
   assert.deepEqual(
